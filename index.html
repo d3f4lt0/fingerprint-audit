@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browser Fingerprint Audit</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Courier New', Courier, monospace;
+      background: #0d1117;
+      color: #c9d1d9;
+      padding: 2rem;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header { margin-bottom: 2rem; }
+    header h1 { color: #58a6ff; font-size: 1.6rem; margin-bottom: .4rem; }
+    header p  { color: #8b949e; font-size: .9rem; }
+
+    h2 {
+      color: #8b949e;
+      font-size: .75rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      border-bottom: 1px solid #21262d;
+      padding-bottom: .4rem;
+      margin: 1.6rem 0 .8rem;
+    }
+
+    .card {
+      background: #161b22;
+      border: 1px solid #21262d;
+      border-radius: 6px;
+      padding: .8rem 1rem;
+      margin: .4rem 0;
+    }
+
+    .card strong { color: #e6edf3; font-size: .9rem; }
+    pre { margin-top: .4rem; white-space: pre-wrap; font-size: .8rem; color: #8b949e; }
+
+    .HIGH    { color: #f85149; font-weight: bold; }
+    .MEDIUM  { color: #d29922; font-weight: bold; }
+    .OK      { color: #3fb950; font-weight: bold; }
+    .UNKNOWN { color: #8b949e; }
+
+    #spinner { color: #58a6ff; margin-top: 1rem; }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1rem;
+      border-top: 1px solid #21262d;
+      color: #8b949e;
+      font-size: .78rem;
+    }
+    footer a { color: #58a6ff; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🔍 Browser Fingerprint Audit</h1>
+    <p>Diagnostic telemetry suite — exposes what Akamai, Cloudflare, and PerimeterX collect from your session.</p>
+  </header>
+
+  <div id="spinner">⏳ Running audit...</div>
+  <div id="output"></div>
+
+  <footer>
+    <p>Zero dependencies · All collection local · No data leaves the browser ·
+       <a href="https://github.com/d3f4lt0/fingerprint-audit" target="_blank">d3f4lt0/fingerprint-audit</a>
+    </p>
+  </footer>
+
+  <script type="module">
+    import { runAudit } from './audit.js';
+
+    function badge(risk) {
+      if (!risk) return '';
+      return ` <span class="${risk}">[${risk}]</span>`;
+    }
+
+    function renderSection(title, data, depth = 0) {
+      let html = depth === 0 ? `<h2>${title}</h2>` : '';
+      for (const [key, val] of Object.entries(data)) {
+        const isGroup = val && typeof val === 'object'
+          && !Array.isArray(val)
+          && !('value' in val)
+          && !('risk' in val)
+          && !('note' in val);
+
+        if (isGroup) {
+          html += `<div class="card"><strong>${key}</strong>${renderSection('', val, depth + 1)}</div>`;
+        } else {
+          const risk  = val?.risk;
+          const note  = val?.note  || '';
+          const value = val?.value !== undefined ? val.value : JSON.stringify(val);
+          html += `
+            <div class="card">
+              <strong>${key}</strong>${badge(risk)}
+              <pre>value: ${JSON.stringify(value, null, 2)}${note ? '\nnote:  ' + note : ''}</pre>
+            </div>`;
+        }
+      }
+      return html;
+    }
+
+    runAudit().then(results => {
+      document.getElementById('spinner').remove();
+      const out = document.getElementById('output');
+      for (const [section, data] of Object.entries(results)) {
+        out.innerHTML += renderSection(section.toUpperCase(), data);
+      }
+    });
+  </script>
+</body>
+</html>
